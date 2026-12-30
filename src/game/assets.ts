@@ -11,7 +11,7 @@ export const loadingAnimation = file("/title/loading.webp");
 export const eliseModel = file("/models/elise_v2.glb"); // pajamas
 export const eliseSwimsuitModel = file("/models/elise_v2_b.glb");
 // Also carries her pink phone and the clips "Look at phone screen" and "Screen to ear".
-export const eliseCasualModel = file("/models/elise_v2_c.glb", 3);
+export const eliseCasualModel = file("/models/elise_v2_c.glb", 4);
 export const cashierModel = file("/models/cashier.glb");
 // Aly, the friend on the living room sofa. Clips: seated_idle, standing from seated, walking, standing_idle.
 export const friendModel = file("/models/friend.glb");

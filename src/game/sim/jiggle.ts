@@ -5,6 +5,19 @@
 export const JIGGLE_FREQUENCY = 3.4; // bounces per second
 export const JIGGLE_DAMPING = 0.47; // 0 = rings forever, 1 = no bounce
 export const JIGGLE_MAX_OFFSET = 0.03; // metres the soft part may trail its anchor
+
+export interface SpringFeel {
+  /** Bounces per second. */
+  frequency: number;
+  /** 0 = rings forever, 1 = no bounce. */
+  damping: number;
+  /** Metres the soft part may trail its anchor. */
+  maxOffset: number;
+}
+/** The gentle follow-through of a model without soft bones of its own. */
+export const SOFT_FEEL: SpringFeel = { frequency: JIGGLE_FREQUENCY, damping: JIGGLE_DAMPING, maxOffset: JIGGLE_MAX_OFFSET };
+/** A model with its own breast bones: a slower, deeper bounce that swings on for a few beats after she stops. */
+export const BOUNCY_FEEL: SpringFeel = { frequency: 2.5, damping: 0.24, maxOffset: 0.05 };
 const MAX_SUBSTEP = 1.1 / 120;
 
 export interface Spring {
@@ -23,7 +36,7 @@ export function createSpring(): Spring {
 }
 
 /** Advance the spring toward the anchor (tx, ty, tz) and update its offset. */
-export function stepSpring(s: Spring, tx: number, ty: number, tz: number, dt: number): void {
+export function stepSpring(s: Spring, tx: number, ty: number, tz: number, dt: number, feel: SpringFeel = SOFT_FEEL): void {
   if (!s.ready || dt <= 0) {
     if (!s.ready) {
       s.x = tx; s.y = ty; s.z = tz;
@@ -34,9 +47,9 @@ export function stepSpring(s: Spring, tx: number, ty: number, tz: number, dt: nu
     s.ox = s.x - tx; s.oy = s.y - ty; s.oz = s.z - tz;
     return;
   }
-  const w = 2 * Math.PI * JIGGLE_FREQUENCY;
+  const w = 2 * Math.PI * feel.frequency;
   const k = w * w;
-  const c = 2 * JIGGLE_DAMPING * w;
+  const c = 2 * feel.damping * w;
   // Damping acts on speed relative to the body, so steady walking leaves no lag:
   // only speeding up, stopping, turning and the bob of each step excite it.
   const avx = (tx - s.ax) / dt;
@@ -60,9 +73,9 @@ export function stepSpring(s: Spring, tx: number, ty: number, tz: number, dt: nu
   let oy = s.y - ty;
   let oz = s.z - tz;
   const len = Math.hypot(ox, oy, oz);
-  if (len > JIGGLE_MAX_OFFSET) {
+  if (len > feel.maxOffset) {
     // Hit the limit of the soft tissue: stay on it and move with the body.
-    const m = JIGGLE_MAX_OFFSET / len;
+    const m = feel.maxOffset / len;
     ox *= m; oy *= m; oz *= m;
     s.x = tx + ox; s.y = ty + oy; s.z = tz + oz;
     s.vx = avx; s.vy = avy; s.vz = avz;

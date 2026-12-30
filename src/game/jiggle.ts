@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createSpring, stepSpring, type Spring } from "./sim/jiggle";
+import { BOUNCY_FEEL, SOFT_FEEL, createSpring, stepSpring, type Spring, type SpringFeel } from "./sim/jiggle";
 
 // Where the soft regions are, in the model's rest pose as drawn
 // (1 unit tall, feet at y = 0, facing +X, arms along Z). The stored vertex
@@ -14,12 +14,16 @@ const REGION_CORE = 0.3; // inside this share of the radius the mesh follows ful
 const FRONT_START = 0.02; // nothing behind this depth moves: the ribcage stays put
 const FRONT_FULL = 0.05;
 const ANCHOR_BONE = /Spine2$/;
+// A model that brings its own breast bones (three.js drops the dot: "Breast.L" loads as "BreastL").
+// Their skin weights are baked into the file by scripts/bake_breast_weights.py.
+const OWN_BONE = /^Breast/;
 
 export interface JiggleBone {
   bone: THREE.Bone;
   parent: THREE.Object3D;
   rest: THREE.Vector3;
   spring: Spring;
+  feel: SpringFeel;
 }
 
 const smooth = (a: number, b: number, v: number) => {
@@ -40,6 +44,11 @@ export function addJiggleBones(model: THREE.Object3D): JiggleBone[] {
   const skinned = mesh as THREE.SkinnedMesh | null;
   if (!skinned) return [];
   const old = skinned.skeleton;
+  const own = old.bones.filter((b) => OWN_BONE.test(b.name) && b.parent);
+  if (own.length > 0) {
+    // The model's own bones and painted weights: nothing to add, only to spring.
+    return own.map((bone) => ({ bone, parent: bone.parent as THREE.Object3D, rest: bone.position.clone(), spring: createSpring(), feel: BOUNCY_FEEL }));
+  }
   const parentIndex = old.bones.findIndex((b) => ANCHOR_BONE.test(b.name));
   const parent = old.bones[parentIndex];
   const parentInverse = old.boneInverses[parentIndex];
@@ -73,7 +82,7 @@ export function addJiggleBones(model: THREE.Object3D): JiggleBone[] {
     parent.add(bone);
     bones.push(bone);
     inverses.push(new THREE.Matrix4().multiplyMatrices(local.clone().invert(), parentInverse));
-    out.push({ bone, parent, rest: bone.position.clone(), spring: createSpring() });
+    out.push({ bone, parent, rest: bone.position.clone(), spring: createSpring(), feel: SOFT_FEEL });
   }
 
   // The geometry is shared with the cached model: edit copies of the skin data.
@@ -145,7 +154,7 @@ export function stepJiggle(bones: JiggleBone[], root: THREE.Object3D, dt: number
   root.updateMatrixWorld(true);
   for (const b of bones) {
     ANCHOR.copy(b.rest).applyMatrix4(b.parent.matrixWorld);
-    stepSpring(b.spring, ANCHOR.x, ANCHOR.y, ANCHOR.z, dt);
+    stepSpring(b.spring, ANCHOR.x, ANCHOR.y, ANCHOR.z, dt, b.feel);
     INVERSE3.setFromMatrix4(INVERSE.copy(b.parent.matrixWorld).invert());
     OFFSET.set(b.spring.ox, b.spring.oy, b.spring.oz).applyMatrix3(INVERSE3);
     b.bone.position.copy(b.rest).add(OFFSET);

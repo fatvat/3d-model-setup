@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { JIGGLE_MAX_OFFSET, createSpring, stepSpring } from "@/game/sim/jiggle";
+import { BOUNCY_FEEL, JIGGLE_MAX_OFFSET, SOFT_FEEL, createSpring, stepSpring, type SpringFeel } from "@/game/sim/jiggle";
 
 const DT = 1 / 60;
 
@@ -40,5 +40,26 @@ describe("jiggle spring", () => {
     stepSpring(s, 0, 0, 0, DT);
     stepSpring(s, 5, 0, 0, DT);
     expect(Math.hypot(s.ox, s.oy, s.oz)).toBeLessThanOrEqual(JIGGLE_MAX_OFFSET + 1e-9);
+  });
+
+  it("bounces deeper and for longer on a model with its own breast bones", () => {
+    // The body drops 5 cm in one step, as at a footfall, then holds still.
+    const swing = (feel: SpringFeel) => {
+      const s = createSpring();
+      stepSpring(s, 0, 0, 0, DT, feel);
+      let deepest = 0;
+      let after = 0;
+      for (let i = 0; i < 90; i++) {
+        stepSpring(s, 0, -0.05, 0, DT, feel);
+        deepest = Math.max(deepest, Math.abs(s.oy));
+        if (i >= 60) after = Math.max(after, Math.abs(s.oy));
+      }
+      return { deepest, after };
+    };
+    const soft = swing(SOFT_FEEL);
+    const bouncy = swing(BOUNCY_FEEL);
+    expect(bouncy.deepest).toBeGreaterThan(soft.deepest);
+    expect(bouncy.deepest).toBeLessThanOrEqual(BOUNCY_FEEL.maxOffset + 1e-9);
+    expect(bouncy.after).toBeGreaterThan(soft.after * 3); // still swinging a second later
   });
 });
