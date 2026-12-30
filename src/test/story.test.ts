@@ -14,8 +14,14 @@ import {
   createStory,
   currentLine,
   getFood,
+  MOM_LINES,
+  PHONE_LOOK_SECONDS,
+  PHONE_RAISE_SECONDS,
   meetFriend,
   payCashier,
+  phoneBusy,
+  startPhoneCall,
+  stepPhoneCall,
   refuseCloset,
   refuseGoingOut,
   stepFridgeScene,
@@ -322,5 +328,71 @@ describe("talking to Aly", () => {
     expect(currentLine(s)).toBeNull();
     expect(s.friendTalk).toBe("done");
     expect(meetFriend(s)).toBe(false);
+  });
+});
+
+describe("mom's call after Aly leaves", () => {
+  function ringing() {
+    const s = createStory();
+    advanceDialogue(s);
+    advanceDialogue(s);
+    expect(startPhoneCall(s)).toBe(true);
+    return s;
+  }
+
+  it("does not ring while somebody is still talking, and rings only once", () => {
+    const s = createStory();
+    expect(startPhoneCall(s)).toBe(false);
+    expect(s.phone.phase).toBe("before");
+    const r = ringing();
+    expect(startPhoneCall(r)).toBe(false);
+  });
+
+  it("has her look at the phone and say her two lines", () => {
+    const s = ringing();
+    expect(s.phone.phase).toBe("looking");
+    expect(phoneBusy(s)).toBe(true);
+    expect(currentLine(s)).toEqual({ speaker: "Elise", text: "Oh, who's calling now." });
+    advanceDialogue(s);
+    expect(currentLine(s)).toEqual({ speaker: "Elise", text: "It's just mom." });
+  });
+
+  it("lifts the phone only after both lines and the whole look at the screen", () => {
+    const s = ringing();
+    stepPhoneCall(s, PHONE_LOOK_SECONDS + 1);
+    expect(s.phone.phase).toBe("looking"); // still talking
+    const quick = ringing();
+    advanceDialogue(quick);
+    advanceDialogue(quick);
+    stepPhoneCall(quick, 1);
+    expect(quick.phone.phase).toBe("looking"); // still looking
+    stepPhoneCall(quick, PHONE_LOOK_SECONDS);
+    expect(quick.phone.phase).toBe("raising");
+    expect(currentLine(quick)).toBeNull();
+  });
+
+  it("starts the call when the phone is at her ear, and frees her after the last line", () => {
+    const s = ringing();
+    advanceDialogue(s);
+    advanceDialogue(s);
+    stepPhoneCall(s, PHONE_LOOK_SECONDS);
+    expect(stepPhoneCall(s, PHONE_RAISE_SECONDS - 0.1)).toBe(false);
+    expect(stepPhoneCall(s, 0.1)).toBe(true);
+    expect(s.phone.phase).toBe("talking");
+    const said = [];
+    while (currentLine(s)) {
+      said.push(currentLine(s));
+      advanceDialogue(s);
+    }
+    expect(said).toEqual([
+      { speaker: "Mom", text: "Hello, sweetie. I sent your brother over at your place." },
+      { speaker: "Elise", text: "WHAT?" },
+      { speaker: "Elise", text: "Why? I'm busy over here. Tell him not to come today." },
+      { speaker: "Mom", text: "Oh, don't be like that darling. He's your little brother!" },
+      { speaker: "Elise", text: "But- No way she hung up on me. Ugh." },
+    ]);
+    expect(said).toEqual(MOM_LINES);
+    expect(s.phone.phase).toBe("done");
+    expect(phoneBusy(s)).toBe(false);
   });
 });

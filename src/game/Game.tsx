@@ -50,10 +50,13 @@ import {
   getFood,
   meetFriend,
   payCashier,
+  phoneBusy,
   refuseCloset,
   refuseGoingOut,
   skipFridgeScene,
+  startPhoneCall,
   stepFridgeScene,
+  stepPhoneCall,
   talkFromWrongSide,
   type Story,
 } from "./sim/story";
@@ -266,7 +269,18 @@ function Player({ game, outfit }: { game: GameState; outfit: OutfitId }) {
     const walkClip = find(/sway/i) ?? find(/walk/i);
     const idleClip = find(/^idle$/i) ?? find(/idle/i); // not "Swim idle"
     const runClip = find(/jog/i) ?? find(/run/i) ?? find(/sprint/i) ?? walkClip;
+    // The phone call: each clip plays once and holds its last pose.
+    const once = (name: string) => {
+      const clip = animations.find((c) => c.name === name);
+      if (!clip) return null;
+      const action = mixer.clipAction(clip);
+      action.setLoop(THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      return action;
+    };
     return {
+      phoneLook: once("Look at phone screen"),
+      phoneRaise: once("Screen to ear"),
       model,
       mixer,
       jiggle,
@@ -305,7 +319,9 @@ function Player({ game, outfit }: { game: GameState; outfit: OutfitId }) {
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw + look.facing;
 
-    const want = p.sprinting ? rig.run : p.moving ? rig.walk : rig.idle;
+    const phone = game.story.phone.phase;
+    const call = phone === "looking" ? rig.phoneLook : phone === "raising" || phone === "talking" ? rig.phoneRaise : null;
+    const want = call ?? (p.sprinting ? rig.run : p.moving ? rig.walk : rig.idle);
     if (want && want !== current.current) {
       current.current?.fadeOut(FADE);
       want.reset().setEffectiveWeight(1).fadeIn(FADE).play();
@@ -340,7 +356,7 @@ function Stepper({
   onClosetOpen,
   onClosetFade,
   onCutscene,
-  onFriendTalk,
+  onTalk,
   onFriendExit,
   onQuality,
 }: {
@@ -360,8 +376,8 @@ function Stepper({
   onClosetFade: (dark: boolean) => void;
   /** True when a cutscene that can be skipped starts, false when it ends. */
   onCutscene: (playing: boolean) => void;
-  /** Aly has walked over and starts to talk. */
-  onFriendTalk: () => void;
+  /** A talk the story starts by itself has begun: Aly has walked over, or the phone rings. */
+  onTalk: () => void;
   /** Aly is at the front door, about to be gone. */
   onFriendExit: () => void;
 }) {
@@ -389,13 +405,16 @@ function Stepper({
     stepFriend(game.friend, Math.min(rawDelta, 0.25));
     if (game.friend.phase === "arrived") {
       // She has walked over: they talk, and after the last line she leaves.
-      if (meetFriend(game.story)) onFriendTalk();
+      if (meetFriend(game.story)) onTalk();
       else if (game.story.friendTalk === "done") leave(game.friend, game.player);
     }
     if (game.friend.phase !== friendPhase.current) {
       friendPhase.current = game.friend.phase;
       if (game.friend.phase === "exiting") onFriendExit();
     }
+    // Aly is gone: Elise's phone rings, and her mom speaks once it is at her ear.
+    if (game.friend.phase === "gone" && startPhoneCall(game.story)) onTalk();
+    if (stepPhoneCall(game.story, Math.min(rawDelta, 0.25))) onTalk();
     const friendScene = friendBusy(game.friend);
     const scene = fridgeScene || closetScene || friendScene;
     const canSkip = fridgeScene || closetClipPlaying(game.closet) || friendScene;
@@ -406,7 +425,7 @@ function Stepper({
     if (game.fridge) game.fridge.visible = !fridgeScene;
     if (game.wardrobe) game.wardrobe.visible = !closetScene;
     // She stands still while a door opens, while she is talking, during a cutscene and while Aly walks out.
-    const locked = game.travelling || game.story.line !== null || scene || friendLeaving(game.friend);
+    const locked = game.travelling || game.story.line !== null || scene || friendLeaving(game.friend) || phoneBusy(game.story);
     const input = locked ? { fwd: 0, strafe: 0, sprint: false } : {
       fwd: (k.has("KeyW") || k.has("ArrowUp") ? 1 : 0) - (k.has("KeyS") || k.has("ArrowDown") ? 1 : 0),
       strafe:
@@ -860,7 +879,7 @@ export function Game() {
           onClosetOpen={() => setClosetOpen(true)}
           onClosetFade={closetFade}
           onCutscene={setCutscene}
-          onFriendTalk={() => {
+          onTalk={() => {
             game.keys.clear();
             setLine(currentLine(game.story));
           }}

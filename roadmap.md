@@ -18,3 +18,4 @@
 - [x] The loading screen is plain black with the loading animation at the bottom right
 - [x] The game starts with the camera behind Elise
 - [x] Smoother play: fewer draws per room, capped sharpness, quality that follows the device, `?stats` readout
+- [x] New casual model with the phone; after Aly leaves, mom calls: "Look at phone screen", two lines, "Screen to ear", then the call

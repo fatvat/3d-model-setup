@@ -40,6 +40,22 @@ export const ALY_LINES: DialogueLine[] = [
   { speaker: "Elise", text: "What?! My apartment is not your personal washroom." },
   { speaker: "Aly", text: "Yes, yes. Thanks though. See you later." },
 ];
+/** What she says as she takes out her ringing phone, once Aly has left. */
+export const PHONE_LINES: DialogueLine[] = [
+  { speaker: "Elise", text: "Oh, who's calling now." },
+  { speaker: "Elise", text: "It's just mom." },
+];
+/** The call with her mom, once the phone is at her ear. */
+export const MOM_LINES: DialogueLine[] = [
+  { speaker: "Mom", text: "Hello, sweetie. I sent your brother over at your place." },
+  { speaker: "Elise", text: "WHAT?" },
+  { speaker: "Elise", text: "Why? I'm busy over here. Tell him not to come today." },
+  { speaker: "Mom", text: "Oh, don't be like that darling. He's your little brother!" },
+  { speaker: "Elise", text: "But- No way she hung up on me. Ugh." },
+];
+/** Lengths of her clips "Look at phone screen" and "Screen to ear". */
+export const PHONE_LOOK_SECONDS = 4;
+export const PHONE_RAISE_SECONDS = 2;
 /** What the cashier says when she talks to him from his own side of the counter. */
 export const WRONG_SIDE_LINES: DialogueLine[] = [
   { speaker: "Cashier", text: "Maybe you should get on the right side first.." },
@@ -74,13 +90,18 @@ export interface Story {
   fridgeChecked: boolean;
   /** Her talk with Aly, which starts once Aly has walked over: when it is done, Aly leaves. */
   friendTalk: "before" | "talking" | "done";
+  /**
+   * Her mom's call, once Aly has left. looking: she takes out the phone and looks at the screen
+   * while she says her two lines. raising: she lifts it to her ear. talking: the call. done: over.
+   */
+  phone: { phase: "before" | "looking" | "raising" | "talking" | "done"; t: number };
 }
 
 /** The clip stops here and holds until she has finished talking. */
 export const FRIDGE_FREEZE_SECONDS = 3.4;
 
 export function createStory(): Story {
-  return { script: INTRO_LINES, line: 0, quests: [], fridgeScene: null, fridgeChecked: false, friendTalk: "before" };
+  return { script: INTRO_LINES, line: 0, quests: [], fridgeScene: null, fridgeChecked: false, friendTalk: "before", phone: { phase: "before", t: 0 } };
 }
 
 export function currentLine(s: Story): DialogueLine | null {
@@ -112,7 +133,43 @@ export function advanceDialogue(s: Story): void {
     s.quests = [{ id: "home", title: HOME_QUEST, done: false }];
   } else if (s.script === ALY_LINES) {
     s.friendTalk = "done";
+  } else if (s.script === MOM_LINES) {
+    s.phone = { phase: "done", t: 0 };
   }
+}
+
+/** True from the moment she takes out her phone until the call is over: she stands still. */
+export function phoneBusy(s: Story): boolean {
+  return s.phone.phase === "looking" || s.phone.phase === "raising" || s.phone.phase === "talking";
+}
+
+/** Aly is gone: her phone rings, once. She takes it out and speaks as she looks at it. */
+export function startPhoneCall(s: Story): boolean {
+  if (s.phone.phase !== "before" || s.line !== null) return false;
+  s.phone = { phase: "looking", t: 0 };
+  s.script = PHONE_LINES;
+  s.line = 0;
+  return true;
+}
+
+/**
+ * Advance the call. She lifts the phone to her ear only when she has said both lines and has
+ * finished looking at it. Returns true once, on the step it reaches her ear and her mom speaks.
+ */
+export function stepPhoneCall(s: Story, dt: number): boolean {
+  const phone = s.phone;
+  if (phone.phase === "looking") {
+    phone.t += dt;
+    if (s.line === null && phone.t >= PHONE_LOOK_SECONDS) s.phone = { phase: "raising", t: 0 };
+    return false;
+  }
+  if (phone.phase !== "raising") return false;
+  phone.t += dt;
+  if (phone.t < PHONE_RAISE_SECONDS) return false;
+  s.phone = { phase: "talking", t: 0 };
+  s.script = MOM_LINES;
+  s.line = 0;
+  return true;
 }
 
 /** Aly has walked over to her: the two of them talk, once. Waits while another line is still on screen. */
