@@ -13,8 +13,12 @@ describe("player movement", () => {
     expect(facing[0] * toCamera[0] + facing[1] * toCamera[1]).toBeCloseTo(-1, 5);
   });
 
-  it("spawns on free floor right next to the bed", () => {
+  it("spawns on free floor right next to the bed, where the opening leaves her", () => {
     const p = createPlayer();
+    // The opening's Elise ends at hips x 216, z 10 under a skeleton scaled 1.7 at z -680 (millimetres), facing +X.
+    expect(p.x).toBeCloseTo((1.7 * 216) / 1000, 3);
+    expect(p.z).toBeCloseTo((-680 + 1.7 * 10) / 1000, 3);
+    expect(Math.sin(p.yaw)).toBeGreaterThan(0.99);
     expect(circleBlocked(p.x, p.z, PLAYER_RADIUS)).toBe(false);
     // the bed's long side is the blocked strip just beside her
     expect(circleBlocked(p.x - 0.6, p.z, PLAYER_RADIUS)).toBe(true);

@@ -23,3 +23,4 @@
 - `?play` (dev builds) skips the title screen and starts the game at once.
 - `?stats` (any build) shows `[data-testid=stats]`: mean and worst frame time, draw calls and the quality level (`data-quality`, 0 full look to 3; `sim/quality.ts` lowers it when frames stay slower than 22 ms and undoes a step that did not help).
 - Room meshes that share a material are joined at load (`mergeRoom.ts`), so most room node names are gone from the scene; the fridge and the wardrobe keep theirs.
+- `state.story.opening`: seconds into the opening (her own model from `opening_scene.glb` getting out of bed, 8.46 s, fixed camera), null once it is over; it starts at `data-scene-ready`, and `[data-testid=skip]` or its end shows her first line. `state.story.line` is null until then. The playable Elise is hidden during it and stands at `SPAWN`, where the opening's Elise ends.

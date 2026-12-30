@@ -84,6 +84,8 @@ export interface Story {
   line: number | null;
   /** The quests on screen, in the order they are listed. */
   quests: Quest[];
+  /** Seconds into the opening, where she gets up from her bed, or null once it is over. Her first lines wait for it. */
+  opening: number | null;
   /** Seconds into the "Elise opens the fridge" clip, or null while it is not on screen. */
   fridgeScene: number | null;
   /** True once she has opened the fridge: only then does the closet let her change. */
@@ -97,11 +99,33 @@ export interface Story {
   phone: { phase: "before" | "looking" | "raising" | "talking" | "done"; t: number };
 }
 
+/** Length of the opening: her clips "Sit on bed and stand" (5.083 s) and "Step forward and stretch" (3.375 s). */
+export const OPENING_SECONDS = 5.083 + 3.375;
+
 /** The clip stops here and holds until she has finished talking. */
 export const FRIDGE_FREEZE_SECONDS = 3.4;
 
-export function createStory(): Story {
-  return { script: INTRO_LINES, line: 0, quests: [], fridgeScene: null, fridgeChecked: false, friendTalk: "before", phone: { phase: "before", t: 0 } };
+/** A new story. With `opening` it begins with her getting out of bed; without, at her first line. */
+export function createStory({ opening = false }: { opening?: boolean } = {}): Story {
+  return { script: INTRO_LINES, line: opening ? null : 0, opening: opening ? 0 : null, quests: [], fridgeScene: null, fridgeChecked: false, friendTalk: "before", phone: { phase: "before", t: 0 } };
+}
+
+/** Advance the opening. Returns true once, on the step it ends and she says her first line. */
+export function stepOpening(s: Story, dt: number): boolean {
+  if (s.opening === null) return false;
+  s.opening += dt;
+  if (s.opening < OPENING_SECONDS) return false;
+  s.opening = null;
+  s.script = INTRO_LINES;
+  s.line = 0;
+  return true;
+}
+
+/** The Skip button: straight to her first line. Returns true if the opening was playing. */
+export function skipOpening(s: Story): boolean {
+  if (s.opening === null) return false;
+  s.opening = OPENING_SECONDS;
+  return stepOpening(s, 0);
 }
 
 export function currentLine(s: Story): DialogueLine | null {

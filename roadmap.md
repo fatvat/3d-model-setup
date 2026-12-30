@@ -21,3 +21,4 @@
 - [x] New casual model with the phone; after Aly leaves, mom calls: "Look at phone screen", two lines, "Screen to ear", then the call
 - [x] The casual model bounces on its own breast bones
 - [x] New pajamas model, bouncing on its own breast bones like the casual one
+- [x] The game opens with Elise getting out of bed (the given cutscene); the playable Elise then stands where she ended

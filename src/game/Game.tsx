@@ -11,6 +11,7 @@ import { addJiggleBones, stepJiggle } from "./jiggle";
 import { mergeStaticMeshes } from "./mergeRoom";
 import { QUALITY_SCALES, createQuality, shadingOn, stepQuality } from "./sim/quality";
 import { FridgeScene, frameFridgeScene } from "./FridgeScene";
+import { OpeningScene, frameOpeningScene } from "./OpeningScene";
 import { ClosetScene, frameClosetScene } from "./ClosetScene";
 import { Friend, frameFriendScene } from "./Friend";
 import { createFriend, friendBusy, friendLeaving, leave, skipFriend, stepFriend, visit, type Friend as FriendState } from "./sim/friend";
@@ -54,8 +55,10 @@ import {
   refuseCloset,
   refuseGoingOut,
   skipFridgeScene,
+  skipOpening,
   startPhoneCall,
   stepFridgeScene,
+  stepOpening,
   stepPhoneCall,
   talkFromWrongSide,
   type Story,
@@ -184,7 +187,7 @@ interface GameState {
   snapCamera: boolean;
   /** The living room's closed fridge, hidden while the clip shows its own. */
   fridge: THREE.Object3D | null;
-  loaded: { bedroom: boolean; living: boolean; washroom: boolean; store: boolean; player: boolean; cashier: boolean; friend: boolean; fridgeScene: boolean; closetScene: boolean };
+  loaded: { bedroom: boolean; living: boolean; washroom: boolean; store: boolean; player: boolean; cashier: boolean; friend: boolean; fridgeScene: boolean; closetScene: boolean; openingScene: boolean };
 }
 
 useGLTF.preload(eliseModel.url);
@@ -314,7 +317,7 @@ function Player({ game, outfit }: { game: GameState; outfit: OutfitId }) {
   useFrame((_, rawDelta) => {
     const g = group.current;
     if (!g) return;
-    g.visible = game.story.fridgeScene === null && game.closet.phase === "closed"; // the clips have their own Elise
+    g.visible = game.story.opening === null && game.story.fridgeScene === null && game.closet.phase === "closed"; // the clips have their own Elise
     const p = game.player;
     g.position.set(p.x, 0, p.z);
     g.rotation.y = p.yaw + look.facing;
@@ -376,7 +379,7 @@ function Stepper({
   onClosetFade: (dark: boolean) => void;
   /** True when a cutscene that can be skipped starts, false when it ends. */
   onCutscene: (playing: boolean) => void;
-  /** A talk the story starts by itself has begun: Aly has walked over, or the phone rings. */
+  /** A talk the story starts by itself has begun: the opening is over, Aly has walked over, or the phone rings. */
   onTalk: () => void;
   /** Aly is at the front door, about to be gone. */
   onFriendExit: () => void;
@@ -393,6 +396,9 @@ function Stepper({
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
     const k = game.keys;
+    // The opening starts when the loading screen lifts, not while the rooms are still loading.
+    if (frames.current >= 3 && stepOpening(game.story, Math.min(rawDelta, 0.25))) onTalk();
+    const openingScene = game.story.opening !== null;
     if (stepFridgeScene(game.story, Math.min(rawDelta, 0.25))) onFridgeOpen();
     if (stepCloset(game.closet, Math.min(rawDelta, 0.25))) onClosetOpen();
     if (game.closet.phase !== closetPhase.current) {
@@ -416,8 +422,8 @@ function Stepper({
     if (game.friend.phase === "gone" && startPhoneCall(game.story)) onTalk();
     if (stepPhoneCall(game.story, Math.min(rawDelta, 0.25))) onTalk();
     const friendScene = friendBusy(game.friend);
-    const scene = fridgeScene || closetScene || friendScene;
-    const canSkip = fridgeScene || closetClipPlaying(game.closet) || friendScene;
+    const scene = openingScene || fridgeScene || closetScene || friendScene;
+    const canSkip = openingScene || fridgeScene || closetClipPlaying(game.closet) || friendScene;
     if (canSkip !== skippable.current) {
       skippable.current = canSkip;
       onCutscene(canSkip);
@@ -460,7 +466,8 @@ function Stepper({
       state.camera.position.lerp(CAM_WANT, 1 - Math.exp(-CAM_FOLLOW * dt));
     }
     state.camera.lookAt(CAM_TARGET);
-    if (fridgeScene) frameFridgeScene(camera);
+    if (openingScene) frameOpeningScene(camera);
+    else if (fridgeScene) frameFridgeScene(camera);
     else if (closetScene) frameClosetScene(camera);
     else if (friendScene) frameFriendScene(camera);
 
@@ -508,7 +515,7 @@ function Stepper({
       fillShown.current = fill;
     }
 
-    if (game.loaded.bedroom && game.loaded.living && game.loaded.washroom && game.loaded.store && game.loaded.player && game.loaded.cashier && game.loaded.friend && game.loaded.fridgeScene && game.loaded.closetScene && frames.current < 3) {
+    if (game.loaded.bedroom && game.loaded.living && game.loaded.washroom && game.loaded.store && game.loaded.player && game.loaded.cashier && game.loaded.friend && game.loaded.fridgeScene && game.loaded.closetScene && game.loaded.openingScene && frames.current < 3) {
       frames.current += 1;
       if (frames.current === 3) onReady();
     } else if (frames.current >= 3 && stepQuality(quality.current, rawDelta)) onQuality(quality.current.level);
@@ -588,7 +595,7 @@ export function Game() {
       camDist: CAM_DISTANCE,
       nearDoor: false,
       nearFridge: false,
-      story: createStory(),
+      story: createStory({ opening: true }),
       nearCloset: false,
       nearRamen: false,
       nearCashier: false,
@@ -599,7 +606,7 @@ export function Game() {
       travelling: false,
       snapCamera: true,
       fridge: null,
-      loaded: { bedroom: false, living: false, washroom: false, store: false, player: false, cashier: false, friend: false, fridgeScene: false, closetScene: false },
+      loaded: { bedroom: false, living: false, washroom: false, store: false, player: false, cashier: false, friend: false, fridgeScene: false, closetScene: false, openingScene: false },
     }),
     [],
   );
@@ -740,7 +747,8 @@ export function Game() {
   // The Skip button: ends whichever cutscene is playing.
   const [cutscene, setCutscene] = useState(false);
   const skip = () => {
-    if (skipFridgeScene(game.story)) {
+    if (skipOpening(game.story)) setLine(currentLine(game.story));
+    else if (skipFridgeScene(game.story)) {
       setLine(currentLine(game.story));
       setQuests(game.story.quests.map((q) => ({ ...q })));
     } else if (closetClipPlaying(game.closet)) {
@@ -751,6 +759,9 @@ export function Game() {
 
   const fridgeSceneLoaded = useCallback(() => {
     game.loaded.fridgeScene = true;
+  }, [game]);
+  const openingSceneLoaded = useCallback(() => {
+    game.loaded.openingScene = true;
   }, [game]);
 
   const dragging = useRef(false);
@@ -823,7 +834,7 @@ export function Game() {
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return; // the clips have a fixed camera
+      if (game.story.opening !== null || game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return; // the clips have a fixed camera
       const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1);
       game.camDist = THREE.MathUtils.clamp(
         game.camDist * Math.exp(dy * ZOOM_SENSITIVITY),
@@ -851,7 +862,7 @@ export function Game() {
         dragging.current = false;
       }}
       onPointerMove={(e) => {
-        if (!dragging.current || game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return;
+        if (!dragging.current || game.story.opening !== null || game.story.fridgeScene !== null || game.closet.phase !== "closed" || friendBusy(game.friend)) return;
         game.camYaw -= e.movementX * LOOK_SENSITIVITY;
         game.camPitch = THREE.MathUtils.clamp(
           game.camPitch + e.movementY * LOOK_SENSITIVITY,
@@ -914,6 +925,9 @@ export function Game() {
         </Suspense>
         <Suspense fallback={null}>
           <FridgeScene story={game.story} warmUp={!ready} onLoaded={fridgeSceneLoaded} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <OpeningScene story={game.story} onLoaded={openingSceneLoaded} />
         </Suspense>
         <Suspense fallback={null}>
           <ClosetScene closet={game.closet} warmUp={!ready} onLoaded={closetSceneLoaded} />

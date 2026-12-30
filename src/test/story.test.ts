@@ -25,8 +25,32 @@ import {
   refuseCloset,
   refuseGoingOut,
   stepFridgeScene,
+  OPENING_SECONDS,
+  skipOpening,
+  stepOpening,
   talkFromWrongSide,
 } from "@/game/sim/story";
+
+describe("opening", () => {
+  it("plays her getting out of bed first, then her first line", () => {
+    const s = createStory({ opening: true });
+    expect(currentLine(s)).toBeNull();
+    expect(stepOpening(s, OPENING_SECONDS - 0.1)).toBe(false);
+    expect(currentLine(s)).toBeNull();
+    expect(stepOpening(s, 0.2)).toBe(true);
+    expect(s.opening).toBeNull();
+    expect(currentLine(s)?.text).toBe("Ughh, another day.. just great..");
+    expect(stepOpening(s, 1)).toBe(false);
+  });
+
+  it("can be skipped straight to her first line", () => {
+    const s = createStory({ opening: true });
+    stepOpening(s, 1);
+    expect(skipOpening(s)).toBe(true);
+    expect(currentLine(s)?.text).toBe("Ughh, another day.. just great..");
+    expect(skipOpening(s)).toBe(false);
+  });
+});
 
 describe("opening dialogue", () => {
   it("shows Elise's two lines in order when the game starts", () => {
