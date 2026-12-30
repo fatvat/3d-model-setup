@@ -81,7 +81,7 @@ export function TitleScreen({ onPlay }: { onPlay: () => void }) {
     <div data-testid="title-screen" data-scene-ready={ready ? "1" : undefined} className="fixed inset-0 select-none bg-background font-soft">
       <div className={`absolute inset-0 transition-opacity duration-500 ${ready ? "opacity-100" : "opacity-0"}`}>
         {/* "flat": no tone mapping, so the colours stay as light as in the reference picture. */}
-        <Canvas flat shadows dpr={[1, 1.75]} camera={{ fov: CAMERA_FOV, near: 0.1, far: 20, manual: true }}>
+        <Canvas flat shadows dpr={[1, 1.5]} camera={{ fov: CAMERA_FOV, near: 0.1, far: 20, manual: true }}>
           <Framing />
           <color attach="background" args={["#d9d4d1"]} />
           <hemisphereLight args={["#ffffff", "#c9b4aa", 2.1]} />

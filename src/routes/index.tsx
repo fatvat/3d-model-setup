@@ -20,7 +20,8 @@ export const Route = createFileRoute("/")({
 });
 
 function Home() {
-  const [playing, setPlaying] = useState(false);
+  // Dev builds: ?play skips the title screen, for checks of the game itself.
+  const [playing, setPlaying] = useState(() => import.meta.env.DEV && new URLSearchParams(window.location.search).has("play"));
   // Fetch the loading animation while the title shows, so it plays the moment Play is pressed.
   useEffect(() => {
     const img = new Image();

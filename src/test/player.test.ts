@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { circleBlocked } from "@/game/sim/collision";
-import { PLAYER_RADIUS, SPRINT_SPEED, WALK_SPEED, createPlayer, stepPlayer } from "@/game/sim/player";
+import { PLAYER_RADIUS, SPAWN, SPRINT_SPEED, WALK_SPEED, createPlayer, stepPlayer } from "@/game/sim/player";
 
 const DT = 1 / 60;
 
 describe("player movement", () => {
+  it("starts with the camera behind her, looking at her back", () => {
+    const p = createPlayer();
+    // The camera sits on the side camYaw points to; she faces the opposite way.
+    const facing = [Math.sin(p.yaw), Math.cos(p.yaw)] as const;
+    const toCamera = [Math.sin(SPAWN.camYaw), Math.cos(SPAWN.camYaw)] as const;
+    expect(facing[0] * toCamera[0] + facing[1] * toCamera[1]).toBeCloseTo(-1, 5);
+  });
+
   it("spawns on free floor right next to the bed", () => {
     const p = createPlayer();
     expect(circleBlocked(p.x, p.z, PLAYER_RADIUS)).toBe(false);

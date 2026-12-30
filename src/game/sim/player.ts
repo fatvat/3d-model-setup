@@ -5,8 +5,9 @@ export const WALK_SPEED = 1.15; // m/s, matched to the "Walk swaying" stride
 export const SPRINT_SPEED = 3.2; // m/s while Shift is held
 export const TURN_RATE = 9; // how fast the character turns to her heading
 export const PLAYER_RADIUS = 0.2;
-// Beside the bed, facing the room; the camera starts out in the room.
-export const SPAWN = { x: 0.4, z: -0.5, yaw: 0.6, camYaw: 1.0 };
+// Beside the bed, facing the room, with the camera behind her (the camera sits on the side camYaw points to).
+const SPAWN_YAW = 1.0;
+export const SPAWN = { x: 0.4, z: -0.5, yaw: SPAWN_YAW, camYaw: SPAWN_YAW - Math.PI };
 
 export interface PlayerState {
   /** The room she is in; x and z are in that room's own coordinates. */

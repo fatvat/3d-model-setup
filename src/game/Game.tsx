@@ -8,6 +8,8 @@ import * as THREE from "three";
 import { clone as cloneSkinned } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { eliseModel, eliseCasualModel, eliseSwimsuitModel, bedroomModel, livingRoomModel, washroomModel, storeModel, cashierModel, outfitPajamas, outfitSwimsuit, outfitCasual, loadingAnimation } from "./assets";
 import { addJiggleBones, stepJiggle } from "./jiggle";
+import { mergeStaticMeshes } from "./mergeRoom";
+import { QUALITY_SCALES, createQuality, shadingOn, stepQuality } from "./sim/quality";
 import { FridgeScene, frameFridgeScene } from "./FridgeScene";
 import { ClosetScene, frameClosetScene } from "./ClosetScene";
 import { Friend, frameFriendScene } from "./Friend";
@@ -88,6 +90,7 @@ const CAM_LOOK_HEIGHT = 1.1;
 const CAM_FOLLOW = 8;
 const LOOK_SENSITIVITY = 0.005;
 const FADE = 0.25;
+const MAX_PIXEL_RATIO = 1.5; // sharper than this costs frame time and hardly shows
 const TYPE_MS = 32; // one more letter of dialogue this often
 const DOOR_DARK_MS = 140; // the screen is fully dark by now: swap the room behind it
 const DOOR_FADE_MS = 220; // then it clears again
@@ -193,6 +196,9 @@ useGLTF.preload(cashierModel.url);
 function Room({ game, room, visible }: { game: GameState; room: RoomId; visible: boolean }) {
   const { scene } = useGLTF(ROOM_MODELS[room]);
   useLayoutEffect(() => {
+    // The fridge and the wardrobe are hidden during their clips, so they stay their own objects.
+    const hideable = (o: THREE.Object3D) => o.name.endsWith("Refrigerator") || (room === "bedroom" && o.name === "Wardrobe");
+    mergeStaticMeshes(scene, hideable);
     scene.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) o.receiveShadow = true;
       if (o.name.endsWith("Refrigerator")) game.fridge = o;
@@ -336,9 +342,12 @@ function Stepper({
   onCutscene,
   onFriendTalk,
   onFriendExit,
+  onQuality,
 }: {
   game: GameState;
   onReady: () => void;
+  /** The picture quality level changed to fit the device. */
+  onQuality: (level: number) => void;
   coords: React.RefObject<HTMLDivElement | null>;
   doorIcon: React.RefObject<HTMLDivElement | null>;
   doorFill: React.RefObject<HTMLDivElement | null>;
@@ -363,6 +372,7 @@ function Stepper({
   const shown = useRef("");
   const frames = useRef(0);
   const fillShown = useRef(-1);
+  const quality = useRef(createQuality());
 
   useFrame((state, rawDelta) => {
     const dt = Math.min(rawDelta, 0.05);
@@ -482,7 +492,31 @@ function Stepper({
     if (game.loaded.bedroom && game.loaded.living && game.loaded.washroom && game.loaded.store && game.loaded.player && game.loaded.cashier && game.loaded.friend && game.loaded.fridgeScene && game.loaded.closetScene && frames.current < 3) {
       frames.current += 1;
       if (frames.current === 3) onReady();
-    }
+    } else if (frames.current >= 3 && stepQuality(quality.current, rawDelta)) onQuality(quality.current.level);
+  });
+  return null;
+}
+
+/** Frame time and draw calls on screen, for a report from the player's own device (?stats). */
+function Readout({ el }: { el: React.RefObject<HTMLDivElement | null> }) {
+  const gl = useThree((s) => s.gl);
+  const acc = useRef({ ms: 0, frames: 0, worst: 0 });
+  useEffect(() => {
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [gl]);
+  useFrame((_, delta) => {
+    const a = acc.current;
+    a.ms += delta * 1000;
+    a.frames += 1;
+    a.worst = Math.max(a.worst, delta * 1000);
+    const calls = gl.info.render.calls;
+    gl.info.reset();
+    if (a.ms < 500 || !el.current) return;
+    el.current.textContent = `frame ${(a.ms / a.frames).toFixed(1)} ms, worst ${a.worst.toFixed(0)} ms, ${calls} draw calls, quality ${el.current.dataset["quality"] ?? "0"}`;
+    acc.current = { ms: 0, frames: 0, worst: 0 };
   });
   return null;
 }
@@ -701,6 +735,11 @@ export function Game() {
   }, [game]);
 
   const dragging = useRef(false);
+  // Picture quality follows the device's measured frame time; 0 is the full look.
+  const [quality, setQuality] = useState(0);
+  const pixelRatio = Math.min(window.devicePixelRatio || 1, MAX_PIXEL_RATIO) * (QUALITY_SCALES[quality] ?? 1);
+  const [stats] = useState(() => new URLSearchParams(window.location.search).has("stats"));
+  const readout = useRef<HTMLDivElement>(null);
   const coords = useRef<HTMLDivElement>(null);
   const doorIcon = useRef<HTMLDivElement>(null);
   const [travel, setTravel] = useState(false);
@@ -802,7 +841,7 @@ export function Game() {
         );
       }}
     >
-      <Canvas shadows dpr={[1, 1.75]} camera={{ fov: CAM_FOV, near: 0.1, far: 40 }}>
+      <Canvas shadows dpr={pixelRatio} camera={{ fov: CAM_FOV, near: 0.1, far: 40 }}>
         <color attach="background" args={["#120d0b"]} />
         <Environment resolution={128} environmentIntensity={0.55}>
           <Lightformer intensity={2.2} color="#ffe2c2" position={[0, 6, 0]} rotation-x={Math.PI / 2} scale={[12, 12, 1]} />
@@ -826,6 +865,7 @@ export function Game() {
             setLine(currentLine(game.story));
           }}
           onFriendExit={friendExit}
+          onQuality={setQuality}
           onReady={() => {
             if (wrap.current) wrap.current.dataset["sceneReady"] = "1";
             setReady(true);
@@ -859,8 +899,9 @@ export function Game() {
         <Suspense fallback={null}>
           <ClosetScene closet={game.closet} warmUp={!ready} onLoaded={closetSceneLoaded} />
         </Suspense>
-        <EffectComposer>
-          <N8AO aoRadius={0.6} intensity={2.5} halfRes />
+        {stats && <Readout el={readout} />}
+        <EffectComposer multisampling={4}>
+          {shadingOn(quality) ? <N8AO aoRadius={0.6} intensity={2.5} halfRes /> : <></>}
           <Bloom mipmapBlur luminanceThreshold={1} intensity={0.5} />
           <Vignette darkness={0.55} offset={0.25} />
           <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
@@ -874,6 +915,16 @@ export function Game() {
       >
         X 0.00   Y 0.00   Z 0.00
       </div>
+      {stats && (
+        <div
+          ref={readout}
+          data-testid="stats"
+          data-quality={quality}
+          className="pointer-events-none absolute left-4 top-14 z-10 rounded-md bg-background/70 px-3 py-1.5 font-mono text-xs text-foreground backdrop-blur-sm"
+        >
+          measuring…
+        </div>
+      )}
       {!ready && (
         <div
           data-testid="loading-screen"
