@@ -17,7 +17,7 @@ export interface SpringFeel {
 /** The gentle follow-through of a model without soft bones of its own. */
 export const SOFT_FEEL: SpringFeel = { frequency: JIGGLE_FREQUENCY, damping: JIGGLE_DAMPING, maxOffset: JIGGLE_MAX_OFFSET };
 /** A model with its own breast bones: a slower, deeper bounce that swings on for a few beats after she stops. */
-export const BOUNCY_FEEL: SpringFeel = { frequency: 2.6, damping: 0.31, maxOffset: 0.04 };
+export const BOUNCY_FEEL: SpringFeel = { frequency: 2.7, damping: 0.37, maxOffset: 0.034 };
 const MAX_SUBSTEP = 1.1 / 120;
 
 export interface Spring {
