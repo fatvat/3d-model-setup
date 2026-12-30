@@ -8,7 +8,7 @@ export const titleLogo = file("/title/elise_quest_title.webp");
 // Animated; plays on the black screen while the rooms load.
 export const loadingAnimation = file("/title/loading.webp");
 
-export const eliseModel = file("/models/elise_v2.glb"); // pajamas
+export const eliseModel = file("/models/elise_v2.glb", 2); // pajamas
 export const eliseSwimsuitModel = file("/models/elise_v2_b.glb");
 // Also carries her pink phone and the clips "Look at phone screen" and "Screen to ear".
 export const eliseCasualModel = file("/models/elise_v2_c.glb", 4);

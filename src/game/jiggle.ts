@@ -14,9 +14,10 @@ const REGION_CORE = 0.3; // inside this share of the radius the mesh follows ful
 const FRONT_START = 0.02; // nothing behind this depth moves: the ribcage stays put
 const FRONT_FULL = 0.05;
 const ANCHOR_BONE = /Spine2$/;
-// A model that brings its own breast bones (three.js drops the dot: "Breast.L" loads as "BreastL").
+// A model that brings its own breast bones. three.js drops dots and colons from names: "Breast.L"
+// loads as "BreastL", "mixamorig:LeftBreast" as "mixamorigLeftBreast". The "_End" tip bones carry no skin.
 // Their skin weights are baked into the file by scripts/bake_breast_weights.py.
-const OWN_BONE = /^Breast/;
+const OWN_BONE = /Breast(?!.*End)/;
 
 export interface JiggleBone {
   bone: THREE.Bone;

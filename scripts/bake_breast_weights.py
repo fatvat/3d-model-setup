@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Make a character model's breast bones usable by the game.
 
-The model's file paints its Breast.L / Breast.R bones as a fifth influence (JOINTS_1) of at
-most ~16 %. three.js reads four influences per vertex, so those bones would move nothing.
+The model's file paints its breast bones (Breast.L / Breast.R, or mixamorig:LeftBreast /
+RightBreast) weakly, partly or wholly as a fifth influence (JOINTS_1). three.js reads four
+influences per vertex, so those bones would move little or nothing.
 This keeps the painted area and its falloff, strengthens it, and stores it in the four
 influences the game reads. Run it on a new export of the model, then convert the picture:
 
   python3 scripts/bake_breast_weights.py in.glb /tmp/baked.glb
-  bunx @gltf-transform/cli webp /tmp/baked.glb public/models/elise_v2_c.glb --quality 90
+  bunx @gltf-transform/cli webp /tmp/baked.glb public/models/<name>.glb --quality 90
 """
 import json, struct, sys
 import numpy as np
@@ -36,29 +37,43 @@ def write(i, values):
         b[off + k * stride: off + k * stride + dt.itemsize * 4] = values[k].astype(dt).tobytes()
 
 joints = j["skins"][0]["joints"]
-breast = [i for i, node in enumerate(joints) if j["nodes"][node].get("name", "").startswith("Breast")]
+# "Breast.L" or "mixamorig:LeftBreast", but not the "_End" tip bones, which carry no skin.
+breast = [i for i, node in enumerate(joints)
+          if "Breast" in (name := j["nodes"][node].get("name", "")) and not name.endswith("End")]
 assert breast, "no Breast bones in the skin"
 done = 0
 for mesh in j["meshes"]:
     for prim in mesh["primitives"]:
         at = prim["attributes"]
-        if "JOINTS_1" not in at: continue
-        J0, W0, J1, W1 = (read(at[k]) for k in ("JOINTS_0", "WEIGHTS_0", "JOINTS_1", "WEIGHTS_1"))
-        W0 = W0.astype(np.float64)
-        for bone in breast:
-            painted = np.where((J1 == bone) & (W1 > 0), W1, 0).sum(1)
-            top = painted.max()
-            for v in np.nonzero(painted > 0)[0]:
-                share = SHARE_MAX * (painted[v] / top) ** SHARE_CURVE
-                weakest = int(np.argmin(W0[v]))
-                W0[v, weakest] = 0
-                W0[v] *= (1 - share) / (W0[v].sum() or 1)
-                W0[v, weakest] = share
-                J0[v, weakest] = bone
-                done += 1
+        if "JOINTS_0" not in at: continue
+        J0, W0 = read(at["JOINTS_0"]), read(at["WEIGHTS_0"]).astype(np.float64)
+        J, W = J0.astype(np.int64), W0
+        if "JOINTS_1" in at:
+            J = np.concatenate([J, read(at["JOINTS_1"]).astype(np.int64)], 1)
+            W = np.concatenate([W, read(at["WEIGHTS_1"]).astype(np.float64)], 1)
+        # How strongly each vertex is painted to each breast bone, over all its influences.
+        painted = np.stack([np.where((J == bone) & (W > 0), W, 0).sum(1) for bone in breast], 1)
+        top = painted.max(0)
+        if not (top > 0).any():
+            assert "JOINTS_1" not in at, "more than four influences, and none of them a Breast bone"
+            continue
+        share = SHARE_MAX * (painted / np.where(top > 0, top, 1)) ** SHARE_CURVE
+        over = share.sum(1) > SHARE_MAX  # painted to both sides: split the limit between them
+        share[over] *= (SHARE_MAX / share[over].sum(1))[:, None]
+        other = np.where(np.isin(J, breast), 0, W)
+        for v in range(len(J)):
+            mine = [(breast[k], share[v, k]) for k in range(len(breast)) if share[v, k] > 0]
+            if not mine and J.shape[1] == 4: continue
+            keep = np.argsort(-other[v])[: 4 - len(mine)]
+            left = other[v, keep]
+            left = left * (1 - sum(s for _, s in mine)) / (left.sum() or 1)
+            pairs = mine + [(int(J[v, k]), w) for k, w in zip(keep, left)]
+            J0[v] = [bone for bone, _ in pairs]
+            W0[v] = [w for _, w in pairs]
+            done += bool(mine)
         W0 /= W0.sum(1, keepdims=True)
         write(at["JOINTS_0"], J0); write(at["WEIGHTS_0"], W0)
-        del at["JOINTS_1"], at["WEIGHTS_1"]
+        at.pop("JOINTS_1", None); at.pop("WEIGHTS_1", None)
 assert done, "no vertex is painted to a Breast bone"
 out = json.dumps(j, separators=(",", ":")).encode(); out += b" " * (-len(out) % 4)
 with open(dst, "wb") as o:

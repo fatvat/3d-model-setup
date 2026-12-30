@@ -20,3 +20,4 @@
 - [x] Smoother play: fewer draws per room, capped sharpness, quality that follows the device, `?stats` readout
 - [x] New casual model with the phone; after Aly leaves, mom calls: "Look at phone screen", two lines, "Screen to ear", then the call
 - [x] The casual model bounces on its own breast bones
+- [x] New pajamas model, bouncing on its own breast bones like the casual one
