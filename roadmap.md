@@ -22,3 +22,4 @@
 - [x] The casual model bounces on its own breast bones
 - [x] New pajamas model, bouncing on its own breast bones like the casual one
 - [x] The game opens with Elise getting out of bed (the given cutscene); the playable Elise then stands where she ended
+- [x] The opening ends when she has stood up, without the stretch

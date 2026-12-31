@@ -99,8 +99,8 @@ export interface Story {
   phone: { phase: "before" | "looking" | "raising" | "talking" | "done"; t: number };
 }
 
-/** Length of the opening: her clips "Sit on bed and stand" (5.083 s) and "Step forward and stretch" (3.375 s). */
-export const OPENING_SECONDS = 5.083 + 3.375;
+/** Length of the opening: her clip "Sit on bed and stand". It ends once she is on her feet; the stretch that follows in the file is not shown. */
+export const OPENING_SECONDS = 5.083;
 
 /** The clip stops here and holds until she has finished talking. */
 export const FRIDGE_FREEZE_SECONDS = 3.4;

@@ -5,10 +5,11 @@ export const WALK_SPEED = 1.15; // m/s, matched to the "Walk swaying" stride
 export const SPRINT_SPEED = 3.2; // m/s while Shift is held
 export const TURN_RATE = 9; // how fast the character turns to her heading
 export const PLAYER_RADIUS = 0.2;
-// Where the Elise of the opening ends: a step from the bed she got up from, facing the room (+X).
+// Where the Elise of the opening ends: on her feet at the edge of the bed she got up from, facing the room (+X).
+// x is 14 mm past her exact spot (0.206), the closest floor her circle fits on beside the bed.
 // The camera starts behind her (it sits on the side camYaw points to).
-const SPAWN_YAW = Math.PI / 2 + 0.04;
-export const SPAWN = { x: 0.367, z: -0.663, yaw: SPAWN_YAW, camYaw: SPAWN_YAW - Math.PI };
+const SPAWN_YAW = Math.PI / 2;
+export const SPAWN = { x: 0.22, z: -0.68, yaw: SPAWN_YAW, camYaw: SPAWN_YAW - Math.PI };
 
 export interface PlayerState {
   /** The room she is in; x and z are in that room's own coordinates. */

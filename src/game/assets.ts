@@ -22,7 +22,7 @@ export const washroomModel = file("/models/washroom.glb");
 export const storeModel = file("/models/store.glb");
 
 // Cutscenes
-// The opening: Elise alone (the bedroom is the game's own). Clips: "Sit on bed and stand", "Step forward and stretch".
+// The opening: Elise alone (the bedroom is the game's own). Clips: "Sit on bed and stand" (shown), "Step forward and stretch" (not shown).
 export const openingSceneModel = file("/models/opening_scene.glb");
 export const fridgeSceneModel = file("/models/fridge_scene.glb");
 export const closetSceneModel = file("/models/closet_scene.glb");

@@ -15,13 +15,13 @@ describe("player movement", () => {
 
   it("spawns on free floor right next to the bed, where the opening leaves her", () => {
     const p = createPlayer();
-    // The opening's Elise ends at hips x 216, z 10 under a skeleton scaled 1.7 at z -680 (millimetres), facing +X.
-    expect(p.x).toBeCloseTo((1.7 * 216) / 1000, 3);
-    expect(p.z).toBeCloseTo((-680 + 1.7 * 10) / 1000, 3);
+    // "Sit on bed and stand" ends at hips x 121.176, z 0 under a skeleton scaled 1.7 at z -680 (millimetres), facing +X.
+    expect(Math.abs(p.x - (1.7 * 121.176) / 1000)).toBeLessThan(0.02);
+    expect(p.z).toBeCloseTo(-0.68, 3);
     expect(Math.sin(p.yaw)).toBeGreaterThan(0.99);
     expect(circleBlocked(p.x, p.z, PLAYER_RADIUS)).toBe(false);
     // the bed's long side is the blocked strip just beside her
-    expect(circleBlocked(p.x - 0.6, p.z, PLAYER_RADIUS)).toBe(true);
+    expect(circleBlocked(p.x - 0.05, p.z, PLAYER_RADIUS)).toBe(true);
   });
 
   it("W walks away from the camera and D goes to screen right", () => {

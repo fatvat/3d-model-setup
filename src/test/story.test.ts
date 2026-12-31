@@ -43,6 +43,12 @@ describe("opening", () => {
     expect(stepOpening(s, 1)).toBe(false);
   });
 
+  it("ends when she has stood up, without the stretch", () => {
+    const s = createStory({ opening: true });
+    expect(stepOpening(s, 5.0)).toBe(false);
+    expect(stepOpening(s, 0.1)).toBe(true);
+  });
+
   it("can be skipped straight to her first line", () => {
     const s = createStory({ opening: true });
     stepOpening(s, 1);

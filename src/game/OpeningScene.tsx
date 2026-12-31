@@ -25,7 +25,7 @@ export function frameOpeningScene(camera: THREE.PerspectiveCamera): void {
 
 /**
  * The opening: its own Elise, in the bedroom's coordinates, playing "Sit on bed and stand"
- * and then "Step forward and stretch". The playable Elise takes over where this one ends (SPAWN).
+ * (the file's "Step forward and stretch" is left out). The playable Elise takes over where this one ends (SPAWN).
  */
 export function OpeningScene({ story, onLoaded }: { story: Story; onLoaded: () => void }) {
   const { scene, animations } = useGLTF(openingSceneModel.url);
@@ -34,7 +34,7 @@ export function OpeningScene({ story, onLoaded }: { story: Story; onLoaded: () =
 
   const rig = useMemo(() => {
     const mixer = new THREE.AnimationMixer(scene);
-    const actions = ["Sit on bed and stand", "Step forward and stretch"].flatMap((name) => {
+    const actions = ["Sit on bed and stand"].flatMap((name) => {
       const clip = animations.find((c) => c.name === name);
       if (!clip) return [];
       const action = mixer.clipAction(clip);
